@@ -1,0 +1,9 @@
+{
+  "name": "tally",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/tally.js --test-coverage-lines=100"
+  }
+}

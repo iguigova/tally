@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Agree on every change to your home job by text, before the work starts.">
+<title>Tally</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../brand.css">
+<link rel="stylesheet" href="tally.css">
+<script src="../brand.js"></script>
+<script type="module" src="src/page.js"></script>
+</head>
+<body>
+<main>
+  <p class="name">Tally</p>
+
+  <div id="start">
+    <h1 id="start-title" tabindex="-1">No surprises on the final bill</h1>
+    <p>Your contractor texts you the price of each change. You tap Approve before the work starts.</p>
+    <form id="start-form" novalidate>
+      <label for="start-phone">Your mobile number <span class="opt">(optional, so their texts come straight to you)</span></label>
+      <input id="start-phone" type="tel" autocomplete="tel" aria-describedby="start-error">
+      <p id="start-error" class="error" role="alert"></p>
+      <button class="big">Text my contractor</button>
+    </form>
+  </div>
+
+  <div id="propose" hidden>
+    <h1 id="propose-title" tabindex="-1">What’s changing?</h1>
+    <form id="propose-form" novalidate>
+      <label for="propose-what">The change</label>
+      <input id="propose-what" maxlength="140" autocomplete="off" aria-required="true" aria-describedby="propose-error">
+      <label for="propose-price">Price ($)</label>
+      <input id="propose-price" inputmode="decimal" autocomplete="off" aria-required="true" aria-describedby="propose-error">
+      <label class="check" for="propose-off"><input id="propose-off" type="checkbox"> This takes money off</label>
+      <div id="propose-phone-field">
+        <label for="propose-phone">Your mobile number <span class="opt">(optional, so the answer comes straight to you)</span></label>
+        <input id="propose-phone" type="tel" autocomplete="tel" aria-describedby="propose-error">
+      </div>
+      <p id="propose-error" class="error" role="alert"></p>
+      <button class="big">Text it for approval</button>
+    </form>
+    <div id="propose-sofar" class="sofar" hidden>
+      <h2>Approved so far: <span id="propose-total"></span></h2>
+      <ul id="propose-list"></ul>
+    </div>
+  </div>
+
+  <div id="answer" hidden>
+    <h1 id="answer-title" tabindex="-1">Approve this change?</h1>
+    <p id="answer-what" class="what"></p>
+    <p id="answer-price" class="price"></p>
+    <p>If you approve, changes come to <strong id="answer-after"></strong> in all.</p>
+    <button id="answer-yes" class="big" type="button">Approve</button>
+    <button id="answer-no" class="plain" type="button">No</button>
+  </div>
+
+  <div id="answered" hidden>
+    <h1 id="answered-title" tabindex="-1">Answered</h1>
+    <p id="answered-what" class="what"></p>
+    <button id="answered-again" class="plain" type="button">Text the answer again</button>
+  </div>
+
+  <div id="home" hidden>
+    <h1 id="home-title" tabindex="-1">Your job</h1>
+    <p>When something changes, your contractor texts you the price.</p>
+    <div id="home-sofar" class="sofar" hidden>
+      <h2>Approved so far: <span id="home-total"></span></h2>
+      <ul id="home-list"></ul>
+    </div>
+    <button id="home-again" class="plain" type="button">Text my contractor the link again</button>
+  </div>
+
+  <div id="ready" hidden>
+    <h1 id="ready-title" tabindex="-1">Now press send</h1>
+    <p>Your text is written. It counts once you send it.</p>
+    <a id="ready-open" class="big" href="sms:">Open the text</a>
+    <button id="ready-copy" class="plain" type="button">Copy it instead</button>
+    <p id="ready-status" role="status"></p>
+    <p id="ready-body" class="body"></p>
+  </div>
+
+  <div id="broken" hidden>
+    <h1 id="broken-title" tabindex="-1">This link is incomplete</h1>
+    <p>Part of it may have been cut off. Open it again from the text message.</p>
+  </div>
+  <noscript><p>Tally needs JavaScript turned on.</p></noscript>
+</main>
+</body>
+</html>
