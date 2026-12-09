@@ -102,3 +102,6 @@ export const declinedText = ({ what, cents }, sum, url) =>
 
 // iOS needs the "&" and Android ignores it.
 export const smsLink = (phone, body) => `sms:${phone}?&body=${encodeURIComponent(body)}`;
+
+// What a QR code holds so that a phone's camera opens the same text.
+export const smsCode = (phone, body) => `SMSTO:${phone}:${body}`;

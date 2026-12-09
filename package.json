@@ -3,7 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/tally.js --test-coverage-lines=100"
+    "test": "node --test \"test/*.test.js\"",
+    "test:page": "playwright test -c test/page",
+    "check": "npm test && npm run test:page",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/tally.js --test-coverage-include=src/qr.js --test-coverage-lines=100 \"test/*.test.js\""
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
   }
 }

@@ -78,3 +78,8 @@ test('the texts say what happened and end with the link', () => {
 test('a text opens addressed and written', () => {
   assert.equal(tally.smsLink('+15550100', 'a & b#c'), 'sms:+15550100?&body=a%20%26%20b%23c');
 });
+
+test('a code a phone scans holds the number and the text as written', () => {
+  assert.equal(tally.smsCode('+15550100', 'a: b#c'), 'SMSTO:+15550100:a: b#c');
+  assert.equal(tally.smsCode('', 'hi'), 'SMSTO::hi');
+});

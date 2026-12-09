@@ -75,11 +75,18 @@
 
   <div id="ready" hidden>
     <h1 id="ready-title" tabindex="-1">Now press send</h1>
-    <p>Your text is written. It counts once you send it.</p>
+    <p>If your messages app opened with the text written, press send there. If it didn’t, copy the text, or scan the code with your phone.</p>
     <a id="ready-open" class="big" href="sms:">Open the text</a>
     <button id="ready-copy" class="plain" type="button">Copy it instead</button>
     <p id="ready-status" role="status"></p>
     <p id="ready-body" class="body"></p>
+    <figure id="ready-qr" class="qr">
+      <svg id="ready-qr-code" role="img" aria-label="QR code that opens this text on a phone">
+        <rect width="100%" height="100%" fill="#ffffff"/>
+        <path id="ready-qr-path" fill="#000000"/>
+      </svg>
+      <figcaption>On a computer? Point your phone’s camera here and the text opens on your phone, ready to send.</figcaption>
+    </figure>
   </div>
 
   <div id="broken" hidden>

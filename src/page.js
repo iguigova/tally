@@ -1,7 +1,8 @@
 import {
   approve, approvedText, askText, declinedText, decline, decode, encode, inviteText,
-  money, parseMoney, parsePhone, parseWhat, smsLink, total,
+  money, parseMoney, parsePhone, parseWhat, smsCode, smsLink, total,
 } from './tally.js';
+import { svgCode } from './qr.js';
 
 const $ = (id) => document.getElementById(id);
 const SCREENS = ['start', 'propose', 'answer', 'answered', 'home', 'ready', 'broken'];
@@ -71,8 +72,22 @@ function showSoFar(prefix, job) {
   listChanges($(`${prefix}-list`), job.approved);
 }
 
+// A text too long for any QR code leaves copying as the way off a computer.
+function drawCode(phone, body) {
+  try {
+    const { viewBox, path } = svgCode(smsCode(phone, body));
+    $('ready-qr-code').setAttribute('viewBox', viewBox);
+    $('ready-qr-path').setAttribute('d', path);
+    $('ready-qr').hidden = false;
+  } catch (err) {
+    if (!(err instanceof RangeError)) throw err;  // mutation: equivalent — svgCode throws nothing else, so never rethrowing passes too
+    $('ready-qr').hidden = true;
+  }
+}
+
 function textTo(phone, body) {
   const link = smsLink(phone, body);
+  drawCode(phone, body);
   $('ready-body').textContent = body;
   $('ready-open').href = link;
   $('ready-status').textContent = '';

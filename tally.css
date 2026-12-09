@@ -23,6 +23,9 @@ input[aria-invalid="true"] { border-width: 3px; }
 .what { font-size: 22px; overflow-wrap: anywhere; }
 .price { font-family: var(--head); font-size: 48px; line-height: 1.1; }
 .body { padding: 14px; color: var(--ink); background: var(--panel); border-radius: 10px; font-size: 15px; overflow-wrap: anywhere; }
+.qr { margin: 28px 0 0; }
+.qr svg { display: block; width: 100%; max-width: 320px; margin: 0 auto; border-radius: 10px; shape-rendering: crispEdges; }
+.qr figcaption { margin-top: 10px; color: var(--muted); font-size: 15px; text-align: center; }
 .sofar { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--hair); }
 .sofar ul { list-style: none; padding: 0; }
 .sofar li { display: flex; justify-content: space-between; gap: 16px; overflow-wrap: anywhere; }

@@ -1,0 +1,72 @@
+[
+  {
+    "version": 1,
+    "text": "Tally",
+    "masks": [
+      "292c19cc212130b1",
+      "d15f1a7d02952d99",
+      "55b4d1b7b2b53a31",
+      "f7c37147db3504eb",
+      "3d6a5b1eebdd7153",
+      "e9e3abcb38464a3e",
+      "205b11b6820fe636",
+      "f49f38304e0c74f8"
+    ]
+  },
+  {
+    "version": 3,
+    "text": "SMSTO::Change to the job: tile, $450.",
+    "masks": [
+      "1abf2ffb62886018",
+      "8d1f43ef841c6e44",
+      "053b26fb34538b61",
+      "5ff0ee7133c545bd",
+      "05971133ff5e1221",
+      "7ab2480a272fa44f",
+      "2c5642ca4aedee1f",
+      "9d54e9ac908c3ff3"
+    ]
+  },
+  {
+    "version": 7,
+    "text": "SMSTO::Change to the job: tile, $450. Change to the job: tile, $450. Change to the job: tile, $450. Change to the job: tile, $450. Thanks!",
+    "masks": [
+      "cb16c2033350b26b",
+      "e424499271e7d2d1",
+      "6ae66f8feafa4bb5",
+      "50364eccfe402387",
+      "7f0863bf990cd8c1",
+      "0b804f1577bd0e24",
+      "651ea7d2347ad61e",
+      "5e4e0990d1a4d3b0"
+    ]
+  },
+  {
+    "version": 12,
+    "text": "Déplacer l’évier 🚰 Déplacer l’évier 🚰 Déplacer l’évier 🚰 Déplacer l’évier 🚰 Déplacer l’évier 🚰 Déplacer l’évier 🚰 Déplacer l’évier 🚰 Déplacer l’évier 🚰 Déplacer l’évier 🚰 Déplacer l’évier 🚰 Déplacer l’évier 🚰 Déplacer l’évier 🚰 Déplacer l’évier 🚰 ",
+    "masks": [
+      "255970965aea79c3",
+      "39698af138dacbf4",
+      "fc3111433181b9ea",
+      "e27e03319feb4cd4",
+      "93d1f6f47cea5213",
+      "b1f10e5644555bac",
+      "816b8327827ccbbe",
+      "1ee865d083400cb0"
+    ]
+  },
+  {
+    "version": 20,
+    "text": "SMSTO:+15550100:Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. Approved: sink, $450.50. ",
+    "masks": [
+      "021b79a0e34c8653",
+      "7ea8b5f34f9e8915",
+      "a95a58deb803c17b",
+      "8432949e155e81ec",
+      "6149e7241e004c0c",
+      "7d8f8a5fe6450ded",
+      "84814a56d3c7b0cf",
+      "3c9b396ada1f8743"
+    ]
+  }
+]
