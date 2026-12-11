@@ -27,9 +27,12 @@
     </form>
   </div>
 
-  <div id="propose" hidden>
-    <h1 id="propose-title" tabindex="-1">What’s changing?</h1>
-    <form id="propose-form" novalidate>
+  <div id="job" hidden>
+    <h1 id="job-title" tabindex="-1">Your job</h1>
+    <p id="job-note" class="note" hidden></p>
+    <p id="job-intro"></p>
+    <form id="propose-form" novalidate hidden>
+      <h2>Add a change</h2>
       <label for="propose-what">The change</label>
       <input id="propose-what" maxlength="140" autocomplete="off" aria-required="true" aria-describedby="propose-error">
       <label for="propose-price">Price ($)</label>
@@ -42,36 +45,13 @@
       <p id="propose-error" class="error" role="alert"></p>
       <button class="big">Send it for approval</button>
     </form>
-    <div id="propose-sofar" class="sofar" hidden>
-      <h2>Approved so far: <span id="propose-total"></span></h2>
-      <ul id="propose-list"></ul>
+    <div class="changes">
+      <h2>Changes</h2>
+      <p>Approved so far: <strong id="job-total"></strong></p>
+      <ul id="job-list"></ul>
+      <p id="job-empty">No changes yet.</p>
     </div>
-  </div>
-
-  <div id="answer" hidden>
-    <h1 id="answer-title" tabindex="-1">Approve this change?</h1>
-    <p id="answer-what" class="what"></p>
-    <p id="answer-price" class="price"></p>
-    <p>If you approve, changes come to <strong id="answer-after"></strong> in all.</p>
-    <button id="answer-yes" class="big" type="button">Approve</button>
-    <button id="answer-no" class="plain" type="button">No</button>
-  </div>
-
-  <div id="answered" hidden>
-    <h1 id="answered-title" tabindex="-1">Answered</h1>
-    <p id="answered-what" class="what"></p>
-    <button id="answered-again" class="plain" type="button">Send the answer again</button>
-  </div>
-
-  <div id="home" hidden>
-    <h1 id="home-title" tabindex="-1">Your job</h1>
-    <p>The link you sent is for your contractor. On their phone it opens a form for the price of each change, and the price comes back to you to approve.</p>
-    <p>Here, on the device that started the job, the same link opens this page. To try both sides yourself, open the link on a second device.</p>
-    <div id="home-sofar" class="sofar" hidden>
-      <h2>Approved so far: <span id="home-total"></span></h2>
-      <ul id="home-list"></ul>
-    </div>
-    <button id="home-again" class="big" type="button">Send my contractor the link</button>
+    <button id="job-invite" class="plain" type="button">Send my contractor their link</button>
   </div>
 
   <div id="ready" hidden>
@@ -83,6 +63,7 @@
     <button id="ready-share" class="plain" type="button" hidden>Share…</button>
     <button id="ready-copy" class="plain" type="button">Copy</button>
     <p id="ready-status" role="status"></p>
+    <button id="ready-back" class="plain" type="button">Back to the job</button>
     <figure id="ready-qr" class="qr">
       <svg id="ready-qr-code" role="img" aria-label="QR code that opens this message on a phone">
         <rect width="100%" height="100%" fill="#ffffff"/>

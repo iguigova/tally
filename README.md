@@ -11,14 +11,23 @@ https://iguigova.github.io/tally/
    text message, an email, your phone's share sheet, or a copy to paste
    anywhere. On a computer, scan the QR code with your phone's camera instead:
    the same message opens on your phone, ready to send from there.
-2. Your contractor opens the link, enters a change and its price, and sends it
-   back the same way.
-3. Open their message, tap **Approve** or **No**, and send the reply.
+2. Your contractor opens the link to their page for the job. It lists every
+   change, and they add one with its price and send it back the same way, as
+   many as come up.
+3. Open their message to your page for the job. Each change waiting for you
+   has **Approve** and **No**; tap one and send the reply. **Back to the job**
+   returns to the list.
+
+Each page shows every change, with its state (waiting, approved or not
+approved) and the approved total. A link opens either the homeowner's page or
+the contractor's, and only the homeowner's page offers Approve.
 
 There is no account and nothing to install. The job travels inside the link,
-after the `#`, which browsers don't send to a server. Opened on the device that
-started the job, the link shows your own job page; to try both sides yourself,
-open it on a second device.
+after the `#`, which browsers don't send to a server. Each message carries the
+latest list, and each device keeps its own copy, so any link to the job, old or
+new, opens that device's full list. A device stays on the side it first opened:
+a link meant for the other side opens its own page. To try both sides yourself,
+use two devices, or two browsers.
 
 To run it locally, serve the folder above this one with
 [brand.css and brand.js](https://github.com/iguigova/iguigova.github.io) in it.
@@ -45,8 +54,13 @@ encoder; `test/fixtures/qr-reference.js` writes them and says how to run it.
 ## Edges
 
 - This is an early trial.
-- The messages are the record. Nothing is signed, and a link can be edited, so
-  keep signing whatever your contract requires.
+- The messages are the record. Nothing is signed, and a link can be edited,
+  so someone who edits one can open the homeowner's page; keep signing
+  whatever your contract requires.
+- There is no shared page that both sides watch: each page is as current as
+  the last message opened on that device.
+- Once a device has a change, a later link cannot change its words, its
+  price, or an answer already given.
 - Anyone who has a link can read the job in it, including phone numbers.
 - Messages go from your own phone or computer, in your own apps; Tally sends
   nothing itself.

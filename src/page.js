@@ -1,12 +1,27 @@
 import {
-  SUBJECTS, approve, approvedText, askText, declinedText, decline, decode, decodeSend, encode, encodeSend,
-  inviteText, mailLink, money, parseMoney, parsePhone, parseWhat, smsLink, total,
+  SUBJECTS, addChange, approvedText, approvedTotal, askText, declinedText, decide, decode, decodeSend, encode,
+  encodeSend, inviteText, mailLink, merge, money, parseMoney, parsePhone, parseWhat, smsLink,
 } from './tally.js';
 import { svgCode } from './qr.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['start', 'propose', 'answer', 'answered', 'home', 'ready', 'broken'];
-const SEND = 'send.';
+const SCREENS = ['start', 'job', 'ready', 'broken'];
+
+// A link says whom it opens for: the homeowner, the contractor, or a message to send.
+const LINK = /^(home|pro|send)\.(.*)$/s;
+
+const TITLES = { home: 'Your job', pro: 'Changes on this job' };
+const INTROS = {
+  home: 'Your contractor sends the price of each change from their link. It comes here for you to approve before the work starts.',
+  pro: 'Send the price of each change before starting on it. The homeowner approves it from their link.',
+};
+const ELSEWHERE = {
+  home: 'That link is the one for your contractor. This is your page for the job.',
+  pro: 'That link is the one for the homeowner. This is your page for the job.',
+};
+const ANSWERED = { approved: 'Approved', declined: 'Not approved' };
+const BUTTONS = { approved: { label: 'Approve', style: 'big' }, declined: { label: 'No', style: 'plain' } };
+const ANSWER_TEXTS = { approved: approvedText, declined: declinedText };
 
 const newId = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
@@ -14,13 +29,13 @@ const newId = () => {
 };
 
 const here = () => `${location.origin}${location.pathname}`;
-const urlOf = (job) => `${here()}#${encode(job)}`;
-const sendUrlOf = (message) => `${here()}#${SEND}${encodeSend(message)}`;
+const urlOf = (side, job) => `${here()}#${side}.${encode(job)}`;
+const sendUrlOf = (message) => `${here()}#send.${encodeSend(message)}`;
 
-// ---- What this phone remembers: the link alone is enough when it can't ----
+// ---- What this device remembers: which side it is on, and its copy of each job ----
 
 const memory = new Map();
-const NOTHING = { owner: false, job: null, answers: {}, sent: [] };
+const NOTHING = {};
 
 function recall(id) {
   const key = `tally:${id}`;
@@ -42,10 +57,9 @@ function remember(id, changes) {
   }
 }
 
-// The homeowner's own list outranks one that arrives in a link.
-function trusted(job) {
-  const { owner, job: mine } = recall(job.job);
-  return owner && mine ? { ...job, approved: mine.approved, home: mine.home } : job;
+function keep(side, job) {
+  remember(job.job, { side, job });
+  return job;
 }
 
 // ---- Screens ----
@@ -56,24 +70,50 @@ function show(name) {
   scrollTo(0, 0);
 }
 
-function listChanges(list, changes) {
-  const rows = changes.map(({ what, cents }) => {
-    const row = document.createElement('li');
-    const label = document.createElement('span');
-    const price = document.createElement('span');
-    label.textContent = what;
-    price.textContent = money(cents);
-    row.append(label, price);
-    return row;
-  });
-  list.replaceChildren(...rows);
+const element = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
+
+function stateText(side, job, change) {
+  if (change.state !== 'asked') return ANSWERED[change.state];
+  if (side === 'pro') return 'Waiting for an answer.';
+  const after = approvedTotal(decide(job, change.id, 'approved').changes);
+  return `Waiting for your answer. If you approve, changes come to ${money(after)} in all.`;
 }
 
-function showSoFar(prefix, job) {
-  $(`${prefix}-sofar`).hidden = job.approved.length === 0;
-  $(`${prefix}-total`).textContent = money(total(job.approved));
-  listChanges($(`${prefix}-list`), job.approved);
+function answerButton(job, change, state) {
+  const { label, style } = BUTTONS[state];
+  const button = element('button', style, label);
+  button.type = 'button';
+  button.setAttribute('aria-label', `${label}: ${change.what}, ${money(change.cents)}`);
+  button.onclick = () => answer(job, change, state);
+  return button;
 }
+
+function changeRow(side, job, change) {
+  const line = element('p', 'line', '');
+  line.append(element('span', '', change.what), element('span', '', money(change.cents)));
+  const row = element('li', '', '');
+  row.append(line, element('p', 'state', stateText(side, job, change)));
+  if (side === 'home' && change.state === 'asked') row.append(answerButton(job, change, 'approved'), answerButton(job, change, 'declined'));
+  return row;
+}
+
+// One page per side: the whole job, and what this side can do next.
+function showJob(side, job, elsewhere = false) {
+  $('job-title').textContent = TITLES[side];
+  $('job-note').textContent = ELSEWHERE[side];
+  $('job-note').hidden = !elsewhere;
+  $('job-intro').textContent = INTROS[side];
+  $('job-total').textContent = money(approvedTotal(job.changes));
+  $('job-list').replaceChildren(...job.changes.map((change) => changeRow(side, job, change)));
+  $('job-empty').hidden = job.changes.length > 0;
+  $('job-invite').hidden = side !== 'home';
+  $('job-invite').onclick = () => invite(job);
+  $('propose-form').hidden = side !== 'pro';
+  readyPropose(job);
+  show('job');
+}
+
+const backTo = (side, job) => () => showJob(side, job);
 
 // ---- Sending: the person picks the way, and presses send in that app ----
 
@@ -90,25 +130,27 @@ function drawCode(url) {
   }
 }
 
-function showSend({ to, subject, body }) {
+function showSend({ to, subject, body }, back) {
   $('ready-body').textContent = body;
   $('ready-sms').href = smsLink(to, body);
   $('ready-mail').href = mailLink(subject, body);
   $('ready-share').hidden = !('share' in navigator);
   $('ready-status').textContent = '';
+  $('ready-back').hidden = back === null;
+  $('ready-back').onclick = back;
   show('ready');
 }
 
-function send(message) {
+function send(message, back) {
   drawCode(sendUrlOf(message));
-  showSend(message);
+  showSend(message, back);
 }
 
 // A phone that scanned the code is where the message gets sent, so it needs no code.
 function openSend(text) {
   const message = decodeSend(text);
   $('ready-qr').hidden = true;
-  showSend(message);
+  showSend(message, null);
 }
 
 function failing(form, work) {
@@ -132,20 +174,20 @@ function read(input, parse) {
   }
 }
 
-// ---- The homeowner starts ----
+// ---- The homeowner starts, and asks the contractor in ----
+
+const invite = (job) =>
+  send({ to: job.pro, subject: SUBJECTS.invite, body: inviteText(urlOf('pro', job)) }, backTo('home', job));
 
 function start() {
   const home = read($('start-phone'), parsePhone);
-  const job = { job: newId(), home, pro: '', approved: [], ask: null };
-  remember(job.job, { owner: true, job });
-  send({ to: '', subject: SUBJECTS.invite, body: inviteText(urlOf(job)) });
+  invite(keep('home', { job: newId(), home, pro: '', changes: [] }));
 }
 
-// ---- The contractor proposes ----
+// ---- The contractor adds a change ----
 
-function showPropose(job) {
+function readyPropose(job) {
   const pro = job.pro || recall('me').pro || '';
-  showSoFar('propose', job);
   $('propose-form').reset();
   $('propose-phone').value = pro;
   $('propose-phone-field').hidden = pro !== '';
@@ -153,82 +195,40 @@ function showPropose(job) {
     event.preventDefault();
     failing($('propose-form'), () => propose(job));
   };
-  show('propose');
 }
 
 function propose(job) {
   const what = read($('propose-what'), parseWhat);
   const size = read($('propose-price'), parseMoney);
   const pro = read($('propose-phone'), parsePhone);
-  const cents = $('propose-off').checked ? -size : size;
-  const ask = { id: newId(), what, cents };
+  const change = { id: newId(), what, cents: $('propose-off').checked ? -size : size };
   remember('me', { pro });
-  remember(job.job, { sent: [...recall(job.job).sent, ask.id] });
-  send({ to: job.home, subject: SUBJECTS.ask, body: askText(ask, urlOf({ ...job, pro, ask })) });
+  const next = keep('pro', addChange({ ...job, pro }, change));
+  send({ to: next.home, subject: SUBJECTS.ask, body: askText(change, urlOf('home', next)) }, backTo('pro', next));
 }
 
 // ---- The homeowner answers ----
 
-function showAnswer(job) {
-  $('answer-what').textContent = job.ask.what;
-  $('answer-price').textContent = money(job.ask.cents);
-  $('answer-after').textContent = money(total(approve(job).approved));
-  $('answer-yes').onclick = () => answer(job, true);
-  $('answer-no').onclick = () => answer(job, false);
-  show('answer');
+function answer(job, change, state) {
+  const next = keep('home', decide(job, change.id, state));
+  const body = ANSWER_TEXTS[state](change, approvedTotal(next.changes), urlOf('pro', next));
+  send({ to: next.pro, subject: SUBJECTS[state], body }, backTo('home', next));
 }
 
-function answer(job, yes) {
-  const next = yes ? approve(job) : decline(job);
-  const answers = { ...recall(job.job).answers, [job.ask.id]: yes };
-  remember(job.job, { owner: true, job: next, answers });
-  sendAnswer(next, job.ask, yes);
+// ---- Which page a link opens ----
+
+// A device stays on the side it first took; a link for the other side shows this side's page.
+function openJob(linkSide, text) {
+  const theirs = decode(text);
+  const { side = linkSide, job: mine } = recall(theirs.job);
+  showJob(side, keep(side, mine ? merge(mine, theirs) : theirs), side !== linkSide);
 }
 
-function sendAnswer(job, ask, yes) {
-  const write = yes ? approvedText : declinedText;
-  const body = write(ask, total(job.approved), urlOf({ ...job, ask: null }));
-  send({ to: job.pro, subject: yes ? SUBJECTS.approved : SUBJECTS.declined, body });
+function openLink(text) {
+  const [, kind, rest] = text.match(LINK) ?? [];
+  if (kind === undefined) throw new Error('not a Tally link');
+  return kind === 'send' ? openSend(rest) : openJob(kind, rest);
 }
-
-function showAnswered(job, yes) {
-  $('answered-title').textContent = yes ? 'You approved this' : 'You said no to this';
-  $('answered-what').textContent = `${job.ask.what}, ${money(job.ask.cents)}`;
-  $('answered-again').hidden = false;
-  $('answered-again').onclick = () => sendAnswer(job, job.ask, yes);
-  show('answered');
-}
-
-function showWaiting(job) {
-  $('answered-title').textContent = 'Waiting for an answer';
-  $('answered-what').textContent = `${job.ask.what}, ${money(job.ask.cents)}`;
-  $('answered-again').hidden = true;
-  show('answered');
-}
-
-function showHome(job) {
-  showSoFar('home', job);
-  $('home-again').onclick = () => send({ to: job.pro, subject: SUBJECTS.invite, body: inviteText(urlOf(job)) });
-  show('home');
-}
-
-// ---- Which screen a link opens ----
-
-function openAsk(job, { answers, sent }) {
-  const answered = answers[job.ask.id];
-  if (answered !== undefined) return showAnswered(job, answered);
-  if (sent.includes(job.ask.id)) return showWaiting(job);
-  return showAnswer(job);
-}
-
-function openJob(text) {
-  const job = trusted(decode(text));
-  const mine = recall(job.job);
-  if (job.ask) return openAsk(job, mine);
-  return mine.owner ? showHome(job) : showPropose(job);
-}
-
-const openLink = (text) => (text.startsWith(SEND) ? openSend(text.slice(SEND.length)) : openJob(text));
 
 function open() {
   const text = location.hash.slice(1);
