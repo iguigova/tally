@@ -43,28 +43,32 @@ function unpack(row) {
   return { id, what, cents };
 }
 
-export function encode({ job, home, pro, approved, ask }) {
-  const rows = [job, home, pro, approved.map(pack), ask && pack(ask)];
+// JSON in base64url, so a link carries any text in link-safe characters.
+function toLink(rows) {
   const bytes = new TextEncoder().encode(JSON.stringify(rows));
   const base64 = btoa(String.fromCharCode(...bytes));
   return base64.replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
-function unpackJob(text) {
-  const binary = atob(text.replaceAll('-', '+').replaceAll('_', '/'));
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  const [job, home, pro, approved, ask] = JSON.parse(new TextDecoder().decode(bytes));
-  if (!isId(job) || !isPhone(home) || !isPhone(pro)) throw new Error('bad job');
-  return { job, home, pro, approved: approved.map(unpack), ask: ask && unpack(ask) };
-}
-
-export function decode(text) {
+function fromLink(text, check) {
   try {
-    return unpackJob(text);
+    const binary = atob(text.replaceAll('-', '+').replaceAll('_', '/'));
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    return check(JSON.parse(new TextDecoder().decode(bytes)));
   } catch (err) {
     throw new Error('This link is incomplete.', { cause: err });
   }
 }
+
+export const encode = ({ job, home, pro, approved, ask }) =>
+  toLink([job, home, pro, approved.map(pack), ask && pack(ask)]);
+
+function unpackJob([job, home, pro, approved, ask]) {
+  if (!isId(job) || !isPhone(home) || !isPhone(pro)) throw new Error('bad job');
+  return { job, home, pro, approved: approved.map(unpack), ask: ask && unpack(ask) };
+}
+
+export const decode = (text) => fromLink(text, unpackJob);
 
 // ---- A job ----
 
@@ -100,8 +104,29 @@ export const approvedText = ({ what, cents }, sum, url) =>
 export const declinedText = ({ what, cents }, sum, url) =>
   `Not approved: ${what}, ${money(cents)}. Changes so far: ${money(sum)}. For the next change: ${url}`;
 
-// iOS needs the "&" and Android ignores it.
+export const SUBJECTS = {
+  invite: 'Prices for changes on our job',
+  ask: 'A change to approve',
+  approved: 'Change approved',
+  declined: 'Change not approved',
+};
+
+// ---- Sending, the same message three ways ----
+
+// iOS needs the "&" and Android ignores it (RFC 5724 allows both).
 export const smsLink = (phone, body) => `sms:${phone}?&body=${encodeURIComponent(body)}`;
 
-// What a QR code holds so that a phone's camera opens the same text.
-export const smsCode = (phone, body) => `SMSTO:${phone}:${body}`;
+// No address: the sender picks one in their mail app (RFC 6068).
+export const mailLink = (subject, body) =>
+  `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+// A message to send, carried in a link so that a phone can send what a computer wrote.
+export const encodeSend = ({ to, subject, body }) => toLink([to, subject, body]);
+
+function unpackSend([to, subject, body]) {
+  const known = Object.values(SUBJECTS).includes(subject);
+  if (!isPhone(to) || !known || typeof body !== 'string' || body === '') throw new Error('bad message');
+  return { to, subject, body };
+}
+
+export const decodeSend = (text) => fromLink(text, unpackSend);

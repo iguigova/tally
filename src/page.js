@@ -1,18 +1,21 @@
 import {
-  approve, approvedText, askText, declinedText, decline, decode, encode, inviteText,
-  money, parseMoney, parsePhone, parseWhat, smsCode, smsLink, total,
+  SUBJECTS, approve, approvedText, askText, declinedText, decline, decode, decodeSend, encode, encodeSend,
+  inviteText, mailLink, money, parseMoney, parsePhone, parseWhat, smsLink, total,
 } from './tally.js';
 import { svgCode } from './qr.js';
 
 const $ = (id) => document.getElementById(id);
 const SCREENS = ['start', 'propose', 'answer', 'answered', 'home', 'ready', 'broken'];
+const SEND = 'send.';
 
 const newId = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 };
 
-const urlOf = (job) => `${location.origin}${location.pathname}#${encode(job)}`;
+const here = () => `${location.origin}${location.pathname}`;
+const urlOf = (job) => `${here()}#${encode(job)}`;
+const sendUrlOf = (message) => `${here()}#${SEND}${encodeSend(message)}`;
 
 // ---- What this phone remembers: the link alone is enough when it can't ----
 
@@ -72,10 +75,12 @@ function showSoFar(prefix, job) {
   listChanges($(`${prefix}-list`), job.approved);
 }
 
-// A text too long for any QR code leaves copying as the way off a computer.
-function drawCode(phone, body) {
+// ---- Sending: the person picks the way, and presses send in that app ----
+
+// A message too long for any QR code leaves copying as the way off a computer.
+function drawCode(url) {
   try {
-    const { viewBox, path } = svgCode(smsCode(phone, body));
+    const { viewBox, path } = svgCode(url);
     $('ready-qr-code').setAttribute('viewBox', viewBox);
     $('ready-qr-path').setAttribute('d', path);
     $('ready-qr').hidden = false;
@@ -85,14 +90,25 @@ function drawCode(phone, body) {
   }
 }
 
-function textTo(phone, body) {
-  const link = smsLink(phone, body);
-  drawCode(phone, body);
+function showSend({ to, subject, body }) {
   $('ready-body').textContent = body;
-  $('ready-open').href = link;
+  $('ready-sms').href = smsLink(to, body);
+  $('ready-mail').href = mailLink(subject, body);
+  $('ready-share').hidden = !('share' in navigator);
   $('ready-status').textContent = '';
   show('ready');
-  location.href = link;
+}
+
+function send(message) {
+  drawCode(sendUrlOf(message));
+  showSend(message);
+}
+
+// A phone that scanned the code is where the message gets sent, so it needs no code.
+function openSend(text) {
+  const message = decodeSend(text);
+  $('ready-qr').hidden = true;
+  showSend(message);
 }
 
 function failing(form, work) {
@@ -122,7 +138,7 @@ function start() {
   const home = read($('start-phone'), parsePhone);
   const job = { job: newId(), home, pro: '', approved: [], ask: null };
   remember(job.job, { owner: true, job });
-  textTo('', inviteText(urlOf(job)));
+  send({ to: '', subject: SUBJECTS.invite, body: inviteText(urlOf(job)) });
 }
 
 // ---- The contractor proposes ----
@@ -148,7 +164,7 @@ function propose(job) {
   const ask = { id: newId(), what, cents };
   remember('me', { pro });
   remember(job.job, { sent: [...recall(job.job).sent, ask.id] });
-  textTo(job.home, askText(ask, urlOf({ ...job, pro, ask })));
+  send({ to: job.home, subject: SUBJECTS.ask, body: askText(ask, urlOf({ ...job, pro, ask })) });
 }
 
 // ---- The homeowner answers ----
@@ -171,7 +187,8 @@ function answer(job, yes) {
 
 function sendAnswer(job, ask, yes) {
   const write = yes ? approvedText : declinedText;
-  textTo(job.pro, write(ask, total(job.approved), urlOf({ ...job, ask: null })));
+  const body = write(ask, total(job.approved), urlOf({ ...job, ask: null }));
+  send({ to: job.pro, subject: yes ? SUBJECTS.approved : SUBJECTS.declined, body });
 }
 
 function showAnswered(job, yes) {
@@ -191,7 +208,7 @@ function showWaiting(job) {
 
 function showHome(job) {
   showSoFar('home', job);
-  $('home-again').onclick = () => textTo(job.pro, inviteText(urlOf(job)));
+  $('home-again').onclick = () => send({ to: job.pro, subject: SUBJECTS.invite, body: inviteText(urlOf(job)) });
   show('home');
 }
 
@@ -211,14 +228,25 @@ function openJob(text) {
   return mine.owner ? showHome(job) : showPropose(job);
 }
 
+const openLink = (text) => (text.startsWith(SEND) ? openSend(text.slice(SEND.length)) : openJob(text));
+
 function open() {
   const text = location.hash.slice(1);
   if (text === '') return show('start');
   try {
-    return openJob(text);
+    return openLink(text);
   } catch (err) {
     console.error(err);
     return show('broken');
+  }
+}
+
+// Cancelling the share sheet is the person's answer, not a failure.
+async function share() {
+  try {
+    await navigator.share({ text: $('ready-body').textContent });
+  } catch (err) {
+    if (err.name !== 'AbortError') $('ready-status').textContent = 'Sharing didn’t work here. Copy the message instead.';
   }
 }
 
@@ -235,6 +263,7 @@ $('start-form').addEventListener('submit', (event) => {
   event.preventDefault();
   failing($('start-form'), start);
 });
+$('ready-share').addEventListener('click', share);
 $('ready-copy').addEventListener('click', copy);
 addEventListener('hashchange', open);
 open();

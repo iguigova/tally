@@ -77,9 +77,44 @@ test('the texts say what happened and end with the link', () => {
 
 test('a text opens addressed and written', () => {
   assert.equal(tally.smsLink('+15550100', 'a & b#c'), 'sms:+15550100?&body=a%20%26%20b%23c');
+  assert.equal(tally.smsLink('', 'hi'), 'sms:?&body=hi');
 });
 
-test('a code a phone scans holds the number and the text as written', () => {
-  assert.equal(tally.smsCode('+15550100', 'a: b#c'), 'SMSTO:+15550100:a: b#c');
-  assert.equal(tally.smsCode('', 'hi'), 'SMSTO::hi');
+test('an email opens with its subject and the message, for any address', () => {
+  assert.equal(tally.mailLink('A change to approve', 'a & b#c?\n'), 'mailto:?subject=A%20change%20to%20approve&body=a%20%26%20b%23c%3F%0A');
+});
+
+const MESSAGE = { to: '+15550100', subject: tally.SUBJECTS.ask, body: `Change to the job: ${SINK.what}. https://x/#abc_-` };
+
+test('a message to send survives its link, in link-safe characters', () => {
+  const text = tally.encodeSend(MESSAGE);
+  assert.match(text, /^[\w-]+$/);
+  assert.deepEqual(tally.decodeSend(text), MESSAGE);
+  for (const subject of Object.values(tally.SUBJECTS)) {
+    const message = { ...MESSAGE, to: '', subject };
+    assert.deepEqual(tally.decodeSend(tally.encodeSend(message)), message);
+  }
+});
+
+test('a cut or forged message is refused', () => {
+  const { subject } = MESSAGE;
+  const bad = [
+    'x', tally.encodeSend(MESSAGE).slice(0, -9), raw({}), raw(['tel', subject, 'hi']), raw([5, subject, 'hi']),
+    raw(['', 'Pay me now', 'hi']), raw(['', subject, '']), raw(['', subject, 5]),
+  ];
+  for (const text of bad) assert.throws(() => tally.decodeSend(text), /incomplete/);
+});
+
+test('each kind of message has its own subject', () => {
+  assert.deepEqual(tally.SUBJECTS, {
+    invite: 'Prices for changes on our job',
+    ask: 'A change to approve',
+    approved: 'Change approved',
+    declined: 'Change not approved',
+  });
+});
+
+test('a refused link keeps the reason it was refused', () => {
+  assert.throws(() => tally.decode(raw(['no', '', '', [], null])), (err) => err.cause.message === 'bad job');
+  assert.throws(() => tally.decodeSend(raw(['', 'Pay me now', 'hi'])), (err) => err.cause.message === 'bad message');
 });

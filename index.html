@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Agree on every change to your home job by text, before the work starts.">
+<meta name="description" content="Agree on every change to your home job, by text or email, before the work starts.">
 <title>Tally</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../brand.css">
@@ -18,12 +18,12 @@
 
   <div id="start">
     <h1 id="start-title" tabindex="-1">No surprises on the final bill</h1>
-    <p>Your contractor texts you the price of each change. You tap Approve before the work starts.</p>
+    <p>Your contractor sends you the price of each change. You tap Approve before the work starts.</p>
     <form id="start-form" novalidate>
       <label for="start-phone">Your mobile number <span class="opt">(optional, so their texts come straight to you)</span></label>
       <input id="start-phone" type="tel" autocomplete="tel" aria-describedby="start-error">
       <p id="start-error" class="error" role="alert"></p>
-      <button class="big">Text my contractor</button>
+      <button class="big">Send my contractor a link</button>
     </form>
   </div>
 
@@ -40,7 +40,7 @@
         <input id="propose-phone" type="tel" autocomplete="tel" aria-describedby="propose-error">
       </div>
       <p id="propose-error" class="error" role="alert"></p>
-      <button class="big">Text it for approval</button>
+      <button class="big">Send it for approval</button>
     </form>
     <div id="propose-sofar" class="sofar" hidden>
       <h2>Approved so far: <span id="propose-total"></span></h2>
@@ -60,38 +60,41 @@
   <div id="answered" hidden>
     <h1 id="answered-title" tabindex="-1">Answered</h1>
     <p id="answered-what" class="what"></p>
-    <button id="answered-again" class="plain" type="button">Text the answer again</button>
+    <button id="answered-again" class="plain" type="button">Send the answer again</button>
   </div>
 
   <div id="home" hidden>
     <h1 id="home-title" tabindex="-1">Your job</h1>
-    <p>When something changes, your contractor texts you the price.</p>
+    <p>The link you sent is for your contractor. On their phone it opens a form for the price of each change, and the price comes back to you to approve.</p>
+    <p>Here, on the device that started the job, the same link opens this page. To try both sides yourself, open the link on a second device.</p>
     <div id="home-sofar" class="sofar" hidden>
       <h2>Approved so far: <span id="home-total"></span></h2>
       <ul id="home-list"></ul>
     </div>
-    <button id="home-again" class="plain" type="button">Text my contractor the link again</button>
+    <button id="home-again" class="big" type="button">Send my contractor the link</button>
   </div>
 
   <div id="ready" hidden>
-    <h1 id="ready-title" tabindex="-1">Now press send</h1>
-    <p>If your messages app opened with the text written, press send there. If it didn’t, copy the text, or scan the code with your phone.</p>
-    <a id="ready-open" class="big" href="sms:">Open the text</a>
-    <button id="ready-copy" class="plain" type="button">Copy it instead</button>
-    <p id="ready-status" role="status"></p>
+    <h1 id="ready-title" tabindex="-1">Send it</h1>
+    <p>Pick how to send this message. It goes when you press send in that app.</p>
     <p id="ready-body" class="body"></p>
+    <a id="ready-sms" class="plain" href="sms:">Text message</a>
+    <a id="ready-mail" class="plain" href="mailto:">Email</a>
+    <button id="ready-share" class="plain" type="button" hidden>Share…</button>
+    <button id="ready-copy" class="plain" type="button">Copy</button>
+    <p id="ready-status" role="status"></p>
     <figure id="ready-qr" class="qr">
-      <svg id="ready-qr-code" role="img" aria-label="QR code that opens this text on a phone">
+      <svg id="ready-qr-code" role="img" aria-label="QR code that opens this message on a phone">
         <rect width="100%" height="100%" fill="#ffffff"/>
         <path id="ready-qr-path" fill="#000000"/>
       </svg>
-      <figcaption>On a computer? Point your phone’s camera here and the text opens on your phone, ready to send.</figcaption>
+      <figcaption>On a computer? Point your phone’s camera here to send it from your phone.</figcaption>
     </figure>
   </div>
 
   <div id="broken" hidden>
     <h1 id="broken-title" tabindex="-1">This link is incomplete</h1>
-    <p>Part of it may have been cut off. Open it again from the text message.</p>
+    <p>Part of it may have been cut off. Open it again from the message.</p>
   </div>
   <noscript><p>Tally needs JavaScript turned on.</p></noscript>
 </main>

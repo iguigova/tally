@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
     "test:page": "playwright test -c test/page",
+    "test:android": "playwright test -c test/android",
     "check": "npm test && npm run test:page",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/tally.js --test-coverage-include=src/qr.js --test-coverage-lines=100 \"test/*.test.js\""
   },
