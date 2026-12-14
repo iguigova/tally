@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Agree on every change to your home job, by text or email, before the work starts.">
+<meta name="description" content="Agree on every change to your home job before the work starts.">
 <title>Tally</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../brand.css">
@@ -18,19 +18,21 @@
 
   <div id="start">
     <h1 id="start-title" tabindex="-1">No surprises on the final bill</h1>
-    <p>Your contractor sends you the price of each change. You tap Approve before the work starts.</p>
-    <form id="start-form" novalidate>
-      <label for="start-phone">Your mobile number <span class="opt">(optional, so their texts come straight to you)</span></label>
-      <input id="start-phone" type="tel" autocomplete="tel" aria-describedby="start-error">
-      <p id="start-error" class="error" role="alert"></p>
-      <button class="big">Send my contractor a link</button>
-    </form>
+    <p>Your contractor adds the price of each change. You tap Approve before the work starts.</p>
+    <button id="start-button" class="big" type="button">Start a job</button>
   </div>
 
   <div id="job" hidden>
     <h1 id="job-title" tabindex="-1">Your job</h1>
     <p id="job-note" class="note" hidden></p>
     <p id="job-intro"></p>
+    <div class="link">
+      <h2 id="link-title"></h2>
+      <p id="link-rule"></p>
+      <p id="link-text" class="body"></p>
+      <button id="link-copy" class="big" type="button">Copy the link</button>
+      <p id="link-status" role="status"></p>
+    </div>
     <form id="propose-form" novalidate hidden>
       <h2>Add a change</h2>
       <label for="propose-what">The change</label>
@@ -38,12 +40,8 @@
       <label for="propose-price">Price ($)</label>
       <input id="propose-price" inputmode="decimal" autocomplete="off" aria-required="true" aria-describedby="propose-error">
       <label class="check" for="propose-off"><input id="propose-off" type="checkbox"> This takes money off</label>
-      <div id="propose-phone-field">
-        <label for="propose-phone">Your mobile number <span class="opt">(optional, so the answer comes straight to you)</span></label>
-        <input id="propose-phone" type="tel" autocomplete="tel" aria-describedby="propose-error">
-      </div>
       <p id="propose-error" class="error" role="alert"></p>
-      <button class="big">Send it for approval</button>
+      <button class="big">Add this change</button>
     </form>
     <div class="changes">
       <h2>Changes</h2>
@@ -51,26 +49,6 @@
       <ul id="job-list"></ul>
       <p id="job-empty">No changes yet.</p>
     </div>
-    <button id="job-invite" class="plain" type="button">Send my contractor their link</button>
-  </div>
-
-  <div id="ready" hidden>
-    <h1 id="ready-title" tabindex="-1">Send it</h1>
-    <p>Pick how to send this message. It goes when you press send in that app.</p>
-    <p id="ready-body" class="body"></p>
-    <a id="ready-sms" class="plain" href="sms:">Text message</a>
-    <a id="ready-mail" class="plain" href="mailto:">Email</a>
-    <button id="ready-share" class="plain" type="button" hidden>Share…</button>
-    <button id="ready-copy" class="plain" type="button">Copy</button>
-    <p id="ready-status" role="status"></p>
-    <button id="ready-back" class="plain" type="button">Back to the job</button>
-    <figure id="ready-qr" class="qr">
-      <svg id="ready-qr-code" role="img" aria-label="QR code that opens this message on a phone">
-        <rect width="100%" height="100%" fill="#ffffff"/>
-        <path id="ready-qr-path" fill="#000000"/>
-      </svg>
-      <figcaption>On a computer? Point your phone’s camera here to send it from your phone.</figcaption>
-    </figure>
   </div>
 
   <div id="broken" hidden>

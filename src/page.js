@@ -1,19 +1,23 @@
-import {
-  SUBJECTS, addChange, approvedText, approvedTotal, askText, declinedText, decide, decode, decodeSend, encode,
-  encodeSend, inviteText, mailLink, merge, money, parseMoney, parsePhone, parseWhat, smsLink,
-} from './tally.js';
-import { svgCode } from './qr.js';
+import { addChange, approvedTotal, decide, decode, encode, merge, money, parseMoney, parseWhat } from './tally.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['start', 'job', 'ready', 'broken'];
+const SCREENS = ['start', 'job', 'broken'];
 
-// A link says whom it opens for: the homeowner, the contractor, or a message to send.
-const LINK = /^(home|pro|send)\.(.*)$/s;
+// A link says whom it opens for: the homeowner or the contractor.
+const LINK = /^(home|pro)\.(.*)$/s;
 
+// Each side sends the other side's link, and keeps its own page.
+const OTHER = { home: 'pro', pro: 'home' };
+const THEM = { home: 'your contractor', pro: 'the homeowner' };
 const TITLES = { home: 'Your job', pro: 'Changes on this job' };
 const INTROS = {
-  home: 'Your contractor sends the price of each change from their link. It comes here for you to approve before the work starts.',
-  pro: 'Send the price of each change before starting on it. The homeowner approves it from their link.',
+  home: 'Your contractor adds each change and its price. You approve it here before the work starts.',
+  pro: 'Add each change and its price before starting on it. The homeowner approves it on their own page.',
+};
+const LINK_TITLES = { home: 'Your contractor’s link', pro: 'The homeowner’s link' };
+const RULES = {
+  home: 'Copy it and send it to your contractor, by text or email. After each answer, send it again: the link carries your answers.',
+  pro: 'After each change you add, copy this link and send it to the homeowner, by text or email. The link carries your changes.',
 };
 const ELSEWHERE = {
   home: 'That link is the one for your contractor. This is your page for the job.',
@@ -21,16 +25,13 @@ const ELSEWHERE = {
 };
 const ANSWERED = { approved: 'Approved', declined: 'Not approved' };
 const BUTTONS = { approved: { label: 'Approve', style: 'big' }, declined: { label: 'No', style: 'plain' } };
-const ANSWER_TEXTS = { approved: approvedText, declined: declinedText };
 
 const newId = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 };
 
-const here = () => `${location.origin}${location.pathname}`;
-const urlOf = (side, job) => `${here()}#${side}.${encode(job)}`;
-const sendUrlOf = (message) => `${here()}#send.${encodeSend(message)}`;
+const urlOf = (side, job) => `${location.origin}${location.pathname}#${side}.${encode(job)}`;
 
 // ---- What this device remembers: which side it is on, and its copy of each job ----
 
@@ -46,19 +47,14 @@ function recall(id) {
   }
 }
 
-function remember(id, changes) {
-  const key = `tally:${id}`;
-  const next = { ...recall(id), ...changes };
-  memory.set(key, next);
+function keep(side, job) {
+  const key = `tally:${job.job}`;
+  memory.set(key, { side, job });
   try {
-    localStorage.setItem(key, JSON.stringify(next));
+    localStorage.setItem(key, JSON.stringify({ side, job }));
   } catch {
     console.warn('This browser keeps nothing, so Tally goes by the link.');
   }
-}
-
-function keep(side, job) {
-  remember(job.job, { side, job });
   return job;
 }
 
@@ -97,8 +93,18 @@ function changeRow(side, job, change) {
   return row;
 }
 
-// One page per side: the whole job, and what this side can do next.
-function showJob(side, job, elsewhere = false) {
+function showLink(side, job, updated) {
+  $('link-title').textContent = LINK_TITLES[side];
+  $('link-rule').textContent = RULES[side];
+  $('link-text').textContent = urlOf(OTHER[side], job);
+  $('link-copy').onclick = () => copy(side);
+  $('link-status').textContent = updated ? `Updated. Copy the link again and send it to ${THEM[side]}.` : '';
+}
+
+// One page per side: the link for the other side, the whole job, and what this side can do next.
+// The address bar holds this side's own link, so reloading or bookmarking keeps the page.
+function showJob(side, job, { elsewhere = false, updated = false } = {}) {
+  history.replaceState(null, '', urlOf(side, job));
   $('job-title').textContent = TITLES[side];
   $('job-note').textContent = ELSEWHERE[side];
   $('job-note').hidden = !elsewhere;
@@ -106,52 +112,26 @@ function showJob(side, job, elsewhere = false) {
   $('job-total').textContent = money(approvedTotal(job.changes));
   $('job-list').replaceChildren(...job.changes.map((change) => changeRow(side, job, change)));
   $('job-empty').hidden = job.changes.length > 0;
-  $('job-invite').hidden = side !== 'home';
-  $('job-invite').onclick = () => invite(job);
   $('propose-form').hidden = side !== 'pro';
   readyPropose(job);
   show('job');
+  showLink(side, job, updated);
 }
 
-const backTo = (side, job) => () => showJob(side, job);
-
-// ---- Sending: the person picks the way, and presses send in that app ----
-
-// A message too long for any QR code leaves copying as the way off a computer.
-function drawCode(url) {
+async function copy(side) {
   try {
-    const { viewBox, path } = svgCode(url);
-    $('ready-qr-code').setAttribute('viewBox', viewBox);
-    $('ready-qr-path').setAttribute('d', path);
-    $('ready-qr').hidden = false;
-  } catch (err) {
-    if (!(err instanceof RangeError)) throw err;  // mutation: equivalent — svgCode throws nothing else, so never rethrowing passes too
-    $('ready-qr').hidden = true;
+    await navigator.clipboard.writeText($('link-text').textContent);
+    $('link-status').textContent = `Copied. Paste it into a text or email to ${THEM[side]}.`;
+  } catch {
+    $('link-status').textContent = 'Copying is blocked here. Press and hold the link to copy it.';
   }
 }
 
-function showSend({ to, subject, body }, back) {
-  $('ready-body').textContent = body;
-  $('ready-sms').href = smsLink(to, body);
-  $('ready-mail').href = mailLink(subject, body);
-  $('ready-share').hidden = !('share' in navigator);
-  $('ready-status').textContent = '';
-  $('ready-back').hidden = back === null;
-  $('ready-back').onclick = back;
-  show('ready');
-}
+// ---- The homeowner starts ----
 
-function send(message, back) {
-  drawCode(sendUrlOf(message));
-  showSend(message, back);
-}
+const start = () => showJob('home', keep('home', { job: newId(), changes: [] }));
 
-// A phone that scanned the code is where the message gets sent, so it needs no code.
-function openSend(text) {
-  const message = decodeSend(text);
-  $('ready-qr').hidden = true;
-  showSend(message, null);
-}
+// ---- The contractor adds a change ----
 
 function failing(form, work) {
   const error = form.querySelector('[role="alert"]');
@@ -174,23 +154,8 @@ function read(input, parse) {
   }
 }
 
-// ---- The homeowner starts, and asks the contractor in ----
-
-const invite = (job) =>
-  send({ to: job.pro, subject: SUBJECTS.invite, body: inviteText(urlOf('pro', job)) }, backTo('home', job));
-
-function start() {
-  const home = read($('start-phone'), parsePhone);
-  invite(keep('home', { job: newId(), home, pro: '', changes: [] }));
-}
-
-// ---- The contractor adds a change ----
-
 function readyPropose(job) {
-  const pro = job.pro || recall('me').pro || '';
   $('propose-form').reset();
-  $('propose-phone').value = pro;
-  $('propose-phone-field').hidden = pro !== '';
   $('propose-form').onsubmit = (event) => {
     event.preventDefault();
     failing($('propose-form'), () => propose(job));
@@ -200,20 +165,13 @@ function readyPropose(job) {
 function propose(job) {
   const what = read($('propose-what'), parseWhat);
   const size = read($('propose-price'), parseMoney);
-  const pro = read($('propose-phone'), parsePhone);
   const change = { id: newId(), what, cents: $('propose-off').checked ? -size : size };
-  remember('me', { pro });
-  const next = keep('pro', addChange({ ...job, pro }, change));
-  send({ to: next.home, subject: SUBJECTS.ask, body: askText(change, urlOf('home', next)) }, backTo('pro', next));
+  showJob('pro', keep('pro', addChange(job, change)), { updated: true });
 }
 
 // ---- The homeowner answers ----
 
-function answer(job, change, state) {
-  const next = keep('home', decide(job, change.id, state));
-  const body = ANSWER_TEXTS[state](change, approvedTotal(next.changes), urlOf('pro', next));
-  send({ to: next.pro, subject: SUBJECTS[state], body }, backTo('home', next));
-}
+const answer = (job, change, state) => showJob('home', keep('home', decide(job, change.id, state)), { updated: true });
 
 // ---- Which page a link opens ----
 
@@ -221,13 +179,13 @@ function answer(job, change, state) {
 function openJob(linkSide, text) {
   const theirs = decode(text);
   const { side = linkSide, job: mine } = recall(theirs.job);
-  showJob(side, keep(side, mine ? merge(mine, theirs) : theirs), side !== linkSide);
+  showJob(side, keep(side, mine ? merge(mine, theirs) : theirs), { elsewhere: side !== linkSide });
 }
 
 function openLink(text) {
-  const [, kind, rest] = text.match(LINK) ?? [];
-  if (kind === undefined) throw new Error('not a Tally link');
-  return kind === 'send' ? openSend(rest) : openJob(kind, rest);
+  const [, side, rest] = text.match(LINK) ?? [];
+  if (side === undefined) throw new Error('not a Tally link');  // mutation: equivalent — without it, decode refuses the missing text and the page shows the same screen
+  return openJob(side, rest);
 }
 
 function open() {
@@ -241,29 +199,6 @@ function open() {
   }
 }
 
-// Cancelling the share sheet is the person's answer, not a failure.
-async function share() {
-  try {
-    await navigator.share({ text: $('ready-body').textContent });
-  } catch (err) {
-    if (err.name !== 'AbortError') $('ready-status').textContent = 'Sharing didn’t work here. Copy the message instead.';
-  }
-}
-
-async function copy() {
-  try {
-    await navigator.clipboard.writeText($('ready-body').textContent);
-    $('ready-status').textContent = 'Copied. Paste it into any message.';
-  } catch {
-    $('ready-status').textContent = 'Copying is blocked here. Press and hold the message to copy it.';
-  }
-}
-
-$('start-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  failing($('start-form'), start);
-});
-$('ready-share').addEventListener('click', share);
-$('ready-copy').addEventListener('click', copy);
+$('start-button').addEventListener('click', start);
 addEventListener('hashchange', open);
 open();

@@ -1,14 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { svgCode } from '../../src/qr.js';
-import { SUBJECTS, encode, encodeSend, mailLink, smsLink } from '../../src/tally.js';
+import { encode } from '../../src/tally.js';
 
 const ROOT = new URL('../../', import.meta.url);
-// https, as on the live site: the clipboard and sharing work only on a secure page.
+// https, as on the live site: the clipboard works only on a secure page.
 const ORIGIN = 'https://tally.test/';
-const HOME_PHONE = '+15550100';
-const PRO_PHONE = '+15550123';
+const UPDATED_PRO = 'Updated. Copy the link again and send it to the homeowner.';
+const UPDATED_HOME = 'Updated. Copy the link again and send it to your contractor.';
 const LONG_WHAT = 'Move the sink to the far wall and re-run the drain, supply and dishwasher lines';
 
 // Mutation testing names its active mutant in an environment variable, which
@@ -28,40 +27,18 @@ async function serve(page) {
   });
 }
 
-// A share sheet the test can see: it records what was shared, or fails as told.
-const fakeShare = (page, failure) => page.addInitScript((name) => {
-  globalThis.shared = [];
-  Navigator.prototype.share = async (data) => {
-    globalThis.shared.push(data);
-    if (name) throw new DOMException('stubbed', name);
-  };
-}, failure);
+const linkOf = (page) => page.locator('#link-text').textContent();
+const statusOf = (page) => page.locator('#link-status');
+const rowOf = (page, what) => page.locator('#job-list li').filter({ hasText: what });
+const approveButton = (page, name) => page.getByRole('button', { name: `Approve: ${name}` });
+const noButton = (page, name) => page.getByRole('button', { name: `No: ${name}` });
+const totalOf = (page) => page.locator('#job-total');
 
-const noShare = (page) => page.addInitScript(() => {
-  delete Navigator.prototype.share;
-});
-
-const sendHeading = (page) => page.getByRole('heading', { name: 'Send it' });
-const qrCode = (page) => page.getByRole('img', { name: 'QR code that opens this message on a phone' });
-const bodyOf = (page) => page.locator('#ready-body').textContent();
-const linkIn = (body) => body.split(' ').at(-1);
-
-async function startJob(page, phone = '') {
+async function startJob(page) {
   await page.goto(ORIGIN);
-  await page.locator('#start-phone').fill(phone);
-  await page.getByRole('button', { name: 'Send my contractor a link' }).click();
-  await expect(sendHeading(page)).toBeVisible();
-  return bodyOf(page);
-}
-
-// The number field shows only until this device knows the contractor's number.
-async function addChange(page, what, price, phone = null) {
-  await page.getByLabel('The change').fill(what);
-  await page.getByLabel('Price ($)').fill(price);
-  if (phone !== null) await page.locator('#propose-phone').fill(phone);
-  await page.getByRole('button', { name: 'Send it for approval' }).click();
-  await expect(sendHeading(page)).toBeVisible();
-  return bodyOf(page);
+  await page.getByRole('button', { name: 'Start a job' }).click();
+  await expect(page.getByRole('heading', { name: 'Your job' })).toBeVisible();
+  return linkOf(page);
 }
 
 // A link that differs only after the # changes no page, so each visit starts afresh.
@@ -70,9 +47,17 @@ async function visit(page, url) {
   await page.goto(url);
 }
 
-async function propose(page, url, what, price, phone = null) {
+async function addChange(page, what, price) {
+  await page.getByLabel('The change').fill(what);
+  await page.getByLabel('Price ($)').fill(price);
+  await page.getByRole('button', { name: 'Add this change' }).click();
+  await expect(statusOf(page)).toHaveText(UPDATED_PRO);
+  return linkOf(page);
+}
+
+async function propose(page, url, what, price) {
   await visit(page, url);
-  return addChange(page, what, price, phone);
+  return addChange(page, what, price);
 }
 
 // Two people, each on their own device.
@@ -84,158 +69,127 @@ async function twoDevices(browser) {
   return { home, pro };
 }
 
-const backToJob = (page) => page.getByRole('button', { name: 'Back to the job' }).click();
-const rowOf = (page, what) => page.locator('#job-list li').filter({ hasText: what });
-const approveButton = (page, name) => page.getByRole('button', { name: `Approve: ${name}` });
-const noButton = (page, name) => page.getByRole('button', { name: `No: ${name}` });
-const totalOf = (page) => page.locator('#job-total');
-
-async function expectWays(page, { to, subject, body }) {
-  await expect(page.locator('#ready-body')).toHaveText(body);
-  await expect(page.getByRole('link', { name: 'Text message' })).toHaveAttribute('href', smsLink(to, body));
-  await expect(page.getByRole('link', { name: 'Email' })).toHaveAttribute('href', mailLink(subject, body));
-  await expect(page.getByRole('button', { name: 'Copy' })).toBeVisible();
-}
-
 const bigJob = () => ({
   job: '0123456789abcdef',
-  home: HOME_PHONE,
-  pro: '',
   changes: Array.from({ length: 30 }, (_, i) => ({ id: `${i}`.padStart(16, 'a'), what: LONG_WHAT, cents: 100 * i, state: 'approved' })),
 });
 
 test.beforeEach(async ({ page }) => serve(page));
 
-test('sending offers a text, an email and a copy, and opens none by itself', async ({ page }) => {
-  const body = await startJob(page);
-  await expectWays(page, { to: '', subject: SUBJECTS.invite, body });
-  await expect(page).toHaveURL(ORIGIN);
-});
-
-test('the code holds a link that opens the same message on a phone', async ({ page, browser }) => {
-  const body = await startJob(page);
-  const url = `${ORIGIN}#send.${encodeSend({ to: '', subject: SUBJECTS.invite, body })}`;
-  const { viewBox, path } = svgCode(url);
-  await expect(qrCode(page)).toBeVisible();
-  await expect(qrCode(page)).toHaveAttribute('viewBox', viewBox);
-  await expect(page.locator('#ready-qr-path')).toHaveAttribute('d', path);
-
-  const phone = await browser.newPage();
-  await serve(phone);
-  await phone.goto(url);
-  await expect(sendHeading(phone)).toBeVisible();
-  await expectWays(phone, { to: '', subject: SUBJECTS.invite, body });
-  await expect(qrCode(phone)).toBeHidden();
-  await expect(phone.getByRole('button', { name: 'Back to the job' })).toBeHidden();
-});
-
-test('a cut send link says so', async ({ page }) => {
-  await page.goto(`${ORIGIN}#send.${encodeSend({ to: '', subject: SUBJECTS.ask, body: 'hi' }).slice(0, -4)}`);
-  await expect(page.getByRole('heading', { name: 'This link is incomplete' })).toBeVisible();
-});
-
-test('share hands the message to the phone’s share sheet', async ({ page }) => {
-  await fakeShare(page);
-  const body = await startJob(page);
-  await page.getByRole('button', { name: 'Share…' }).click();
-  expect(await page.evaluate(() => globalThis.shared)).toEqual([{ text: body }]);
-  await expect(page.getByRole('status')).toHaveText('');
-});
-
-test('closing the share sheet is no error, and a failed share says what to do', async ({ page }) => {
-  await fakeShare(page, 'AbortError');
-  await startJob(page);
-  await page.getByRole('button', { name: 'Share…' }).click();
-  await expect.poll(() => page.evaluate(() => globalThis.shared.length)).toBe(1);
-  await expect(page.getByRole('status')).toHaveText('');
-
-  await fakeShare(page, 'NotAllowedError');
-  await startJob(page);
-  await page.getByRole('button', { name: 'Share…' }).click();
-  await expect(page.getByRole('status')).toHaveText('Sharing didn’t work here. Copy the message instead.');
-});
-
-test('share is offered only where the browser can share', async ({ page }) => {
-  await noShare(page);
-  await startJob(page);
-  await expect(page.getByRole('button', { name: 'Share…' })).toBeHidden();
-  await expect(page.getByRole('link', { name: 'Text message' })).toBeVisible();
-});
-
-test('copy puts the message on the clipboard', async ({ page, context, browserName }) => {
-  test.skip(browserName === 'webkit', 'Playwright grants clipboard permission only in Chromium');
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  const body = await startJob(page);
-  await page.getByRole('button', { name: 'Copy' }).click();
-  await expect(page.getByRole('status')).toHaveText('Copied. Paste it into any message.');
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(body);
-});
-
-test('after sending, the homeowner goes back to their page and can send the link again', async ({ page }) => {
-  const url = linkIn(await startJob(page, HOME_PHONE));
-  expect(url).toMatch(/#pro\./);
-  await backToJob(page);
-  await expect(page.getByRole('heading', { name: 'Your job' })).toBeVisible();
+test('starting a job shows the contractor’s link, and the page keeps its own', async ({ page }) => {
+  const link = await startJob(page);
+  expect(link).toMatch(/^https:\/\/tally\.test\/#pro\.[\w-]+$/);
+  await expect(page.getByRole('heading', { name: 'Your contractor’s link' })).toBeVisible();
+  await expect(page.getByText('Copy it and send it to your contractor, by text or email.')).toBeVisible();
+  await expect(statusOf(page)).toHaveText('');
+  await expect(page.locator('#job-note')).toBeHidden();
   await expect(page.getByText('No changes yet.')).toBeVisible();
   await expect(page.getByLabel('The change')).toBeHidden();
-  await page.getByRole('button', { name: 'Send my contractor their link' }).click();
-  await expectWays(page, { to: '', subject: SUBJECTS.invite, body: await bodyOf(page) });
-  expect(linkIn(await bodyOf(page))).toBe(url);
+  await expect(page).toHaveURL(/#home\./);
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Your job' })).toBeVisible();
+  expect(await linkOf(page)).toBe(link);
+});
+
+test('copy puts the link on the clipboard', async ({ page, context, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright grants clipboard permission only in Chromium');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const link = await startJob(page);
+  await page.getByRole('button', { name: 'Copy the link' }).click();
+  await expect(statusOf(page)).toHaveText('Copied. Paste it into a text or email to your contractor.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+});
+
+test('where copying is blocked, the page says how to copy by hand', async ({ page }) => {
+  await page.addInitScript(() => {
+    Clipboard.prototype.writeText = async () => {
+      throw new DOMException('stubbed', 'NotAllowedError');
+    };
+  });
+  await startJob(page);
+  await page.getByRole('button', { name: 'Copy the link' }).click();
+  await expect(statusOf(page)).toHaveText('Copying is blocked here. Press and hold the link to copy it.');
 });
 
 test('the contractor’s link, opened on the homeowner’s device, shows the homeowner’s page', async ({ page }) => {
-  await page.goto(linkIn(await startJob(page)));
+  await visit(page, await startJob(page));
   await expect(page.getByRole('heading', { name: 'Your job' })).toBeVisible();
   await expect(page.getByText('That link is the one for your contractor. This is your page for the job.')).toBeVisible();
   await expect(page.getByLabel('The change')).toBeHidden();
 });
 
-test('changes go back and forth on one page each, and each side sees them all', async ({ browser }) => {
+test('changes go back and forth by links, and each side sees them all', async ({ browser }) => {
   const { home, pro } = await twoDevices(browser);
-  const invite = await startJob(home, HOME_PHONE);
+  const invite = await startJob(home);
 
-  await propose(pro, linkIn(invite), 'Tile', '450', PRO_PHONE);
-  await backToJob(pro);
+  await visit(pro, invite);
   await expect(pro.getByRole('heading', { name: 'Changes on this job' })).toBeVisible();
+  await expect(pro.getByRole('heading', { name: 'The homeowner’s link' })).toBeVisible();
+  await expect(statusOf(pro)).toHaveText('');
+  await addChange(pro, 'Tile', '450');
+  await expect(pro.getByLabel('The change')).toHaveValue('');
   await expect(rowOf(pro, 'Tile')).toContainText('Waiting for an answer.');
   const ask = await addChange(pro, 'Marble', '900');
-  expect(ask).toMatch(/^Change to the job: Marble, \$900\. Tap to approve: .*#home\./);
-  await expectWays(pro, { to: HOME_PHONE, subject: SUBJECTS.ask, body: ask });
+  expect(ask).toMatch(/#home\./);
+  await expect(pro).toHaveURL(/#pro\./);
 
-  await visit(home, linkIn(ask));
+  await visit(home, ask);
   await expect(home.getByRole('heading', { name: 'Your job' })).toBeVisible();
+  await expect(home.locator('#job-note')).toBeHidden();
   await expect(rowOf(home, 'Tile')).toContainText('If you approve, changes come to $450 in all.');
   await expect(rowOf(home, 'Marble')).toContainText('If you approve, changes come to $900 in all.');
   await approveButton(home, 'Tile, $450').click();
-  const yes = await bodyOf(home);
-  expect(yes).toMatch(/^Approved: Tile, \$450\. Changes so far: \$450\. For the next change: .*#pro\./);
-  await expectWays(home, { to: PRO_PHONE, subject: SUBJECTS.approved, body: yes });
-  await backToJob(home);
+  await expect(statusOf(home)).toHaveText(UPDATED_HOME);
   await expect(rowOf(home, 'Tile')).toContainText('Approved');
   await expect(approveButton(home, 'Tile, $450')).toHaveCount(0);
+  await expect(totalOf(home)).toHaveText('$450');
   await noButton(home, 'Marble, $900').click();
-  const no = await bodyOf(home);
-  expect(no).toMatch(/^Not approved: Marble, \$900\. Changes so far: \$450\. /);
-  await expectWays(home, { to: PRO_PHONE, subject: SUBJECTS.declined, body: no });
+  await expect(rowOf(home, 'Marble')).toContainText('Not approved');
+  const reply = await linkOf(home);
+  expect(reply).toMatch(/#pro\./);
 
-  await visit(pro, linkIn(no));
+  await visit(pro, reply);
   await expect(rowOf(pro, 'Tile')).toContainText('Approved');
   await expect(rowOf(pro, 'Marble')).toContainText('Not approved');
   await expect(totalOf(pro)).toHaveText('$450');
   await addChange(pro, 'Paint', '120');
-  await backToJob(pro);
   await expect(pro.locator('#job-list li')).toHaveCount(3);
+});
+
+test('a change can take money off', async ({ browser }) => {
+  const { home, pro } = await twoDevices(browser);
+  await visit(pro, await startJob(home));
+  await pro.getByLabel('This takes money off').check();
+  const ask = await addChange(pro, 'Cheaper tile', '120');
+  await visit(home, ask);
+  await approveButton(home, 'Cheaper tile, −$120').click();
+  await expect(totalOf(home)).toHaveText('−$120');
+});
+
+test('a change needs words and a price', async ({ browser }) => {
+  const { home, pro: page } = await twoDevices(browser);
+  await visit(page, await startJob(home));
+  await page.getByLabel('The change').fill('Tile');
+  await page.getByLabel('Price ($)').fill('lots');
+  await page.getByRole('button', { name: 'Add this change' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Enter a price, like 450 or 450.50.');
+  await expect(page.getByLabel('Price ($)')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText('No changes yet.')).toBeVisible();
+  await addChange(page, 'Tile', '450');
+  await expect(page.getByLabel('Price ($)')).not.toHaveAttribute('aria-invalid');
+  await expect(page.getByRole('alert')).toHaveText('');
 });
 
 test('an older link adds what it knows and takes back no answer', async ({ browser }) => {
   const { home, pro } = await twoDevices(browser);
   const invite = await startJob(home);
-  const first = await propose(pro, linkIn(invite), 'Tile', '450');
-  const second = await propose(pro, linkIn(invite), 'Marble', '900');
-  await home.goto(linkIn(second));
+  const first = await propose(pro, invite, 'Tile', '450');
+  const second = await propose(pro, invite, 'Marble', '900');
+  await visit(home, second);
   await approveButton(home, 'Marble, $900').click();
 
-  await visit(home, linkIn(first));
+  await visit(home, first);
   await expect(home.locator('#job-list li')).toHaveCount(2);
   await expect(rowOf(home, 'Marble')).toContainText('Approved');
   await expect(totalOf(home)).toHaveText('$900');
@@ -243,22 +197,23 @@ test('an older link adds what it knows and takes back no answer', async ({ brows
 
 test('only the homeowner’s page offers Approve', async ({ browser }) => {
   const { home, pro } = await twoDevices(browser);
-  const ask = await propose(pro, linkIn(await startJob(home)), 'Tile', '450');
-  await visit(pro, linkIn(ask));
+  const ask = await propose(pro, await startJob(home), 'Tile', '450');
+  await visit(pro, ask);
   await expect(pro.getByText('That link is the one for the homeowner. This is your page for the job.')).toBeVisible();
   await expect(rowOf(pro, 'Tile')).toContainText('Waiting for an answer.');
   await expect(approveButton(pro, 'Tile, $450')).toHaveCount(0);
 });
 
-test('a link from before links named their side says it is incomplete', async ({ page }) => {
-  await page.goto(`${ORIGIN}#${encode(bigJob())}`);
-  await expect(page.getByRole('heading', { name: 'This link is incomplete' })).toBeVisible();
+test('a link that names no side, or is cut, says it is incomplete', async ({ page }) => {
+  for (const hash of [encode(bigJob()), `pro.${encode(bigJob()).slice(0, -9)}`]) {
+    await visit(page, `${ORIGIN}#${hash}`);
+    await expect(page.getByRole('heading', { name: 'This link is incomplete' })).toBeVisible();
+  }
 });
 
-test('a message too long for a code is still there to send', async ({ page }) => {
-  const body = await propose(page, `${ORIGIN}#pro.${encode(bigJob())}`, 'Tile', '450');
-  const url = `${ORIGIN}#send.${encodeSend({ to: HOME_PHONE, subject: SUBJECTS.ask, body })}`;
-  expect(new TextEncoder().encode(url).length).toBeGreaterThan(2953);
-  await expect(qrCode(page)).toBeHidden();
-  await expectWays(page, { to: HOME_PHONE, subject: SUBJECTS.ask, body });
+test('a long job still makes a working link', async ({ page }) => {
+  await visit(page, `${ORIGIN}#pro.${encode(bigJob())}`);
+  await expect(page.locator('#job-list li')).toHaveCount(30);
+  await addChange(page, 'Tile', '450');
+  await expect(page.locator('#job-list li')).toHaveCount(31);
 });

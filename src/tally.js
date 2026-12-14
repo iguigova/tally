@@ -1,9 +1,7 @@
-// A job travels whole inside its link: { job, home, pro, changes: [change] }.
-// home and pro are phone numbers or "". A change is { id, what, cents, state },
-// and its state is one of STATES.
+// A job travels whole inside its link: { job, changes: [change] }.
+// A change is { id, what, cents, state }, and its state is one of STATES.
 
 const ID = /^[0-9a-f]{16}$/;
-const PHONE = /^(\+?\d{7,15})?$/;
 const MONEY = /^\d{1,7}(\.\d{1,2})?$/;
 const MAX_WHAT = 140;
 const MAX_CENTS = 999999999;
@@ -17,12 +15,6 @@ export function parseMoney(text) {
   return Math.round(Number(plain) * 100);
 }
 
-export function parsePhone(text) {
-  const plain = text.replace(/[\s().-]/g, '');
-  if (!PHONE.test(plain)) throw new Error('Check the phone number, or leave it empty.');
-  return plain;
-}
-
 export function parseWhat(text) {
   const plain = text.trim();
   if (plain === '' || plain.length > MAX_WHAT) throw new Error('Say what is changing, in a few words.');
@@ -31,7 +23,6 @@ export function parseWhat(text) {
 
 // ---- Links ----
 
-const isPhone = (value) => typeof value === 'string' && PHONE.test(value);
 const isWhat = (value) => typeof value === 'string' && value.trim() !== '' && value.length <= MAX_WHAT;
 const isCents = (value) => Number.isSafeInteger(value) && Math.abs(value) <= MAX_CENTS;
 const isId = (value) => typeof value === 'string' && ID.test(value);
@@ -63,13 +54,13 @@ function fromLink(text, check) {
   }
 }
 
-export const encode = ({ job, home, pro, changes }) => toLink([job, home, pro, changes.map(pack)]);
+export const encode = ({ job, changes }) => toLink([job, changes.map(pack)]);
 
-function unpackJob([job, home, pro, rows]) {
+function unpackJob([job, rows]) {
   const changes = rows.map(unpack);
   const known = isUnique(changes.map(({ id }) => id));
-  if (!isId(job) || !isPhone(home) || !isPhone(pro) || !known) throw new Error('bad job');
-  return { job, home, pro, changes };
+  if (!isId(job) || !known) throw new Error('bad job');
+  return { job, changes };
 }
 
 export const decode = (text) => fromLink(text, unpackJob);
@@ -97,10 +88,10 @@ export function merge(mine, theirs) {
   const kept = mine.changes.map((change) => answer(change, answers.get(change.id) ?? 'asked'));
   const known = new Set(mine.changes.map(({ id }) => id));
   const added = theirs.changes.filter(({ id }) => !known.has(id));
-  return { ...mine, home: mine.home || theirs.home, pro: mine.pro || theirs.pro, changes: [...kept, ...added] };
+  return { ...mine, changes: [...kept, ...added] };
 }
 
-// ---- Texts ----
+// ---- Showing money ----
 
 export function money(cents) {
   const size = Math.abs(cents) / 100;
@@ -109,42 +100,3 @@ export function money(cents) {
   const sign = cents < 0 ? '−' : '';
   return `${sign}$${shown}`;
 }
-
-export const inviteText = (url) =>
-  `Hi! If anything changes on our job, could you send me the price here before starting on it? It takes a few seconds, and there's nothing to install: ${url}`;
-
-export const askText = ({ what, cents }, url) =>
-  `Change to the job: ${what}, ${money(cents)}. Tap to approve: ${url}`;
-
-export const approvedText = ({ what, cents }, sum, url) =>
-  `Approved: ${what}, ${money(cents)}. Changes so far: ${money(sum)}. For the next change: ${url}`;
-
-export const declinedText = ({ what, cents }, sum, url) =>
-  `Not approved: ${what}, ${money(cents)}. Changes so far: ${money(sum)}. For the next change: ${url}`;
-
-export const SUBJECTS = {
-  invite: 'Prices for changes on our job',
-  ask: 'A change to approve',
-  approved: 'Change approved',
-  declined: 'Change not approved',
-};
-
-// ---- Sending, the same message three ways ----
-
-// iOS needs the "&" and Android ignores it (RFC 5724 allows both).
-export const smsLink = (phone, body) => `sms:${phone}?&body=${encodeURIComponent(body)}`;
-
-// No address: the sender picks one in their mail app (RFC 6068).
-export const mailLink = (subject, body) =>
-  `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-
-// A message to send, carried in a link so that a phone can send what a computer wrote.
-export const encodeSend = ({ to, subject, body }) => toLink([to, subject, body]);
-
-function unpackSend([to, subject, body]) {
-  const known = Object.values(SUBJECTS).includes(subject);
-  if (!isPhone(to) || !known || typeof body !== 'string' || body === '') throw new Error('bad message');
-  return { to, subject, body };
-}
-
-export const decodeSend = (text) => fromLink(text, unpackSend);
