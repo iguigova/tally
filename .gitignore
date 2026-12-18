@@ -1,3 +1,10 @@
 node_modules/
 test-results/
 playwright-report/
+
+# Secrets never enter git.
+.secrets/
+.env
+.env.*
+.ssh/
+!.env.example
